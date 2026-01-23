@@ -1,0 +1,54 @@
+services:
+  mikoshi-db:
+    image: pgvector/pgvector:pg16
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=mikoshi
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    networks:
+      - mikoshi-network
+    restart: unless-stopped
+
+  mikoshi-backend:
+    build:
+      context: ./mikoshi-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - engrams_volume:/app/engrams
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@mikoshi-db:5432/mikoshi
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - mikoshi-db
+      - redis
+    networks:
+      - mikoshi-network
+
+  mikoshi-ui:
+    build:
+      context: ./mikoshi-ui
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mikoshi-backend
+    networks:
+      - mikoshi-network
+
+  redis:
+    image: redis:alpine
+    networks:
+      - mikoshi-network
+    restart: unless-stopped
+
+volumes:
+  engrams_volume:
+
+networks:
+  mikoshi-network:
+    driver: bridge
