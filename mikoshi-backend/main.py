@@ -10,6 +10,8 @@ import uuid
 import json
 import asyncio
 import time
+from typing import List
+from datetime import datetime
 from pydantic import BaseModel
 
 # Services
@@ -43,6 +45,11 @@ class ChatRequest(BaseModel):
 class TextIngestRequest(BaseModel):
     content: str
     filename: str = "interview_session.txt"
+
+class MemoryResponse(BaseModel):
+    id: int
+    content: str
+    timestamp: datetime
 
 # In-memory store for training progress
 # Format: { engram_id: { "status": "processing"|"completed"|"failed", "progress": 0-100, "message": "..." } }
@@ -208,18 +215,23 @@ def delete_engram(engram_id: str, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Engram deleted"}
 
-@app.get("/api/memories")
+@app.get("/api/memories", response_model=List[MemoryResponse])
 def get_memories(db: Session = Depends(get_db)):
-    # Return list of memories, maybe limit content length
-    results = db.query(MemoryStream.id, MemoryStream.content, MemoryStream.timestamp).order_by(MemoryStream.timestamp.desc()).all()
-    return [
-        {
-            "id": row.id,
-            "content": row.content,
-            "timestamp": row.timestamp
-        }
-        for row in results
-    ]
+    try:
+        results = db.query(MemoryStream.id, MemoryStream.content, MemoryStream.timestamp).order_by(MemoryStream.timestamp.desc()).all()
+        
+        # Explicitly convert rows to dicts
+        memories = []
+        for row in results:
+            memories.append({
+                "id": row.id,
+                "content": row.content,
+                "timestamp": row.timestamp
+            })
+        return memories
+    except Exception as e:
+        print(f"Error fetching memories: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.delete("/api/memories/{memory_id}")
 def delete_memory(memory_id: int, db: Session = Depends(get_db)):

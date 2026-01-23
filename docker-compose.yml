@@ -20,6 +20,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
+      - ./mikoshi-backend:/app
       - engrams_volume:/app/engrams
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@mikoshi-db:5432/mikoshi
